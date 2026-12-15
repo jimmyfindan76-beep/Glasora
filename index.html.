@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glasora</title>
+<meta name="claude:search" content="Glasora is an orange and blue glass pricing and quotation app. Upload or photograph written measurements, price each pane by size and glass type, add putty and silicon, then save or share the quotation.">
+<style>
+:root{--bg:#eef3fb;--card:#fff;--ink:#10213f;--mute:#56668a;--blue:#0b4aa8;--orange:#ff7a00;--line:#cdd9ee;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a1428;--card:#122243;--ink:#eaf1ff;--mute:#a3b4d8;--line:#2a3f6b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0a1428;--card:#122243;--ink:#eaf1ff;--mute:#a3b4d8;--line:#2a3f6b;color-scheme:dark}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+header{background:var(--blue);color:#fff;border-bottom:6px solid var(--orange);padding:14px}
+h1{margin:0;font-size:1.6rem}h2{font-size:1.05rem;margin:0 0 8px}
+main,nav,.in{max-width:720px;margin:auto}
+main{padding:10px}
+nav{display:flex;gap:6px;padding:10px 10px 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+input,select,button,.btn{font:inherit;border-radius:8px;border:1px solid var(--line);padding:9px;background:var(--card);color:var(--ink);min-width:0;width:100%}
+button,.btn{background:var(--orange);border-color:var(--orange);color:#10213f;font-weight:700;cursor:pointer;text-align:center;display:block;text-decoration:none}
+button.b,.btn.b{background:var(--blue);border-color:var(--blue);color:#fff}
+nav button{background:var(--card);color:var(--ink)}nav button.on{background:var(--blue);color:#fff}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:6px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.row{border-top:1px solid var(--line);padding:8px 0}
+.row .f{display:grid;grid-template-columns:1fr 1fr .7fr 44px;gap:5px;margin-bottom:5px}
+.row.bad input{border-color:#d33}
+.sum{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.total{background:var(--blue);color:#fff;border-radius:8px;padding:12px;font-size:1.3rem;font-weight:800}
+#photos{display:flex;gap:6px;overflow-x:auto}#photos img{height:160px;border-radius:8px}
+#login{max-width:340px;margin:24px auto;padding:10px}
+header{background:linear-gradient(115deg,#082c6c 0 55%,#0f5fc9 55% 70%,#0b4aa8 70%);padding:22px 16px;border-radius:0 0 22px 22px}
+h1{font-size:2.1rem;font-weight:800;letter-spacing:.01em}
+h2{color:var(--blue);border-left:5px solid var(--orange);padding-left:9px}
+:root[data-theme=dark] h2{color:var(--ink)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) h2{color:var(--ink)}}
+section{border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 4px 14px rgba(11,74,168,.1)}
+input,select,button,.btn{border-radius:12px;min-height:46px}
+button,.btn{background:linear-gradient(#ff9a33,#ff7a00)}
+button.b,.btn.b{background:linear-gradient(#1462c9,#0a438f)}
+nav button{background:var(--card)}nav button.on{background:#0b4aa8}
+#bar{position:sticky;bottom:env(safe-area-inset-bottom,0px);display:flex;justify-content:space-between;background:#082c6c;color:#fff;border-top:4px solid #ff7a00;border-radius:14px;padding:13px 16px;font-size:1.25rem;font-weight:800}
+@media print{header,nav,section:not(#quote),#bar,#quote button,#quote .btn{display:none!important}}
+</style>
+</head>
+<body>
+<header><div class="in"><h1>Glasora</h1><button id="lang" style="width:auto">Kiswahili</button></div></header>
+
+<div id="login"><section>
+<h2>Sign in</h2>
+<label>Username<input id="u" autocapitalize="none"></label>
+<label>Password<input id="p" type="password"></label>
+<button id="go">Sign in</button>
+<p id="lerr" role="alert"></p>
+</section></div>
+
+<div id="app" hidden>
+<nav><button data-t="calc" class="on">Calculate</button><button data-t="saved">Saved</button><button data-t="admin">Admin</button></nav>
+<main>
+<div id="calc">
+<section>
+<h2>Scan or type measurements</h2>
+<button class="b" style="margin-bottom:6px" onclick="document.getElementById('add').click();const r=document.getElementById('rows').lastElementChild;r.scrollIntoView({block:'center'});r.querySelector('input').focus()">Type a size by hand</button>
+<div class="g">
+<label class="btn">Take photo<input type="file" accept="image/*" capture="environment" hidden class="pick"></label>
+<label class="btn b">Upload photos<input type="file" accept="image/*" multiple hidden class="pick"></label>
+</div>
+<div class="g">
+<label>Glass for new sizes<select id="type"></select></label>
+<label>Measurements are in<select id="unit" hidden><option value="1">inches</option><option value="12">feet</option><option value="0.3937007874">cm</option><option value="0.03937007874">mm</option></select></label>
+</div>
+<label style="font-weight:700;color:var(--ink)"><span id="plabel"></span><input id="price" type="number" min="0" inputmode="decimal" placeholder="Type price in KSh" style="border:2px solid #ff7a00"></label>
+<div id="units" style="display:flex;gap:6px;margin-bottom:8px"></div>
+<div id="photos"></div>
+<label style="font-weight:700;color:var(--ink)">Paste from Google Lens<textarea id="paste" rows="4" placeholder="24 x 36&#10;18 1/2 x 40 x 3" style="display:block;width:100%;font:inherit;padding:9px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></textarea></label>
+<button id="addpaste" class="b">Calculate pasted sizes</button>
+<p id="status" role="status"></p>
+</section>
+<section>
+<h2>Measurements</h2>
+<div id="big" role="status" style="background:#ff7a00;color:#10213f;border-radius:14px;padding:14px;text-align:center;font-size:2rem;font-weight:800"></div>
+<div style="background:#0b4aa8;color:#fff;border-radius:14px;padding:14px;margin-top:8px;text-align:center"><b>Sheets needed</b><div id="est" role="status" style="white-space:pre-line;font-size:1.3rem;font-weight:800">Add sizes to see the number</div></div>
+<div id="rows"></div>
+<button id="add" class="b">Add size by hand</button>
+</section>
+<section>
+<h2>Cutting planner</h2>
+<p>Choose the sheet (inches) for each glass type.</p><div id="sheetpick"></div>
+<div class="g"><input id="shw" type="number" min="1" placeholder="Other width"><input id="shh" type="number" min="1" placeholder="Other height"></div>
+<button id="shadd" style="margin:6px 0">Add another sheet size</button>
+<button id="plan" class="b">Plan cutting</button><div id="sheets"></div>
+</section>
+<section>
+<h2>Putty and silicon</h2>
+<div class="g"><div>Putty (kg)<input id="putty" aria-label="Putty kg" type="number" min="0" inputmode="decimal"></div>
+<div>Silicon (pieces)<input id="sil" aria-label="Silicon pieces" type="number" min="0" inputmode="numeric"></div></div>
+<h2 style="margin-top:10px">Their prices (KSh, editable)</h2><div id="acc2"></div>
+<h2>Other materials</h2><div id="extras"></div>
+<div class="g"><input id="xname" placeholder="Material name"><input id="xprice" type="number" min="0" inputmode="decimal" placeholder="Price each"></div>
+<button id="xadd" class="b" style="margin-top:6px">Add material</button>
+<p>To add another glass type, open the Admin tab.</p>
+</section>
+<section id="quote">
+<h2>Quotation</h2>
+<div class="g"><label>Client name<input id="client"></label><label>Client phone<input id="phone" type="tel"></label></div>
+<div class="g"><label>Labour or installation (KSh)<input id="lab" type="number" min="0" inputmode="decimal"></label><label>Transport (KSh)<input id="trn" type="number" min="0" inputmode="decimal"></label><label>Discount (KSh)<input id="dis" type="number" min="0" inputmode="decimal"></label><label>VAT (%)<input id="vat" type="number" min="0" inputmode="decimal"></label></div>
+<div id="summary"></div>
+<div class="g" style="margin-top:8px">
+<button id="save">Save calculation</button><a id="wa" class="btn b" target="_blank" rel="noopener">Send on WhatsApp</a>
+<button id="dl" class="b">Download quotation</button><button id="clear">New calculation</button>
+</div>
+<p id="msg" role="status"></p>
+</section>
+<div id="bar"></div>
+</div>
+<section id="saved" hidden></section>
+<div id="admin" hidden>
+<section><h2>Change login</h2><label>New username<input id="nu" autocapitalize="none"></label><label>New password<input id="np" type="password"></label><button id="chg" class="b">Save new login</button><p id="lmsg" role="status"></p></section>
+<section><h2>My shop</h2><label>Shop name<input id="shop"></label><label>Quotation terms<input id="terms" placeholder="e.g. deposit and collection terms"></label><label>Shop logo<input id="logo" type="file" accept="image/*"></label></section>
+<section><h2>Glass prices (KSh per sq ft)</h2><div id="prices"></div>
+<div class="g"><input id="newname" placeholder="New glass type"><input id="newprice" type="number" min="0" inputmode="decimal" placeholder="Price per sq ft"></div><button id="addtype">Add glass type</button></section>
+<section><h2>Accessories (KSh)</h2><div id="acc"></div></section>
+</div>
+</main>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+let S={login:{u:'admin',p:'admin'},shop:{name:'Glasora',terms:'',logo:''},sizes:['84x65','48x72'],sheetFor:{},lang:'en',types:['Clear 3mm','Clear 4mm','Clear 5mm','Clear 6mm','Flora 4mm','Blue','Black','Tinted bronze','One-way','Frosted','Mirror 3mm','Mirror 4mm'],prices:{},acc:{kg:100,bag:3500,sil:300},saved:[],subs:[]};
+let rows=[],ref=null,sample=null,downloads=null,canStore=true;
+const money=n=>'KSh '+n.toLocaleString('en-KE',{maximumFractionDigits:2});
+
+function num(s){
+  s=String(s).trim().replace(/[¼½¾⅛⅜⅝⅞]/g,c=>' '+{'¼':'1/4','½':'1/2','¾':'3/4','⅛':'1/8','⅜':'3/8','⅝':'5/8','⅞':'7/8'}[c]).trim();
+  if(!/^(\d+(\.\d+)?|(\d+[\s-]+)?\d+\/\d+)$/.test(s))return NaN;
+  return s.split(/[\s-]+/).reduce((t,p)=>{const [a,b]=p.split('/');return t+(b?a/b:+a)},0);
+}
+const line=r=>{const w=num(r.w)*r.unit,h=num(r.h)*r.unit,q=num(r.q),p=+S.prices[r.type];
+  return w>0&&h>0&&q>0?{area:w*h/144*q,cost:p>0?w*h*p/144*q:null}:null};
+
+function summary(){
+  const by={};let bad=0,noprice=new Set();
+  rows.forEach(r=>{const x=line(r);if(!x){bad++;return}
+    const g=by[r.type]||(by[r.type]={n:0,area:0,cost:0});g.n+=num(r.q);g.area+=x.area;
+    if(x.cost===null)noprice.add(r.type);else g.cost+=x.cost});
+  const out=Object.entries(by).map(([t,g])=>[`${t}: ${g.n} pcs, ${g.area.toFixed(2)} sq ft`,g.cost]);
+  const kg=Math.max(0,+$('putty').value||0),sil=Math.max(0,+$('sil').value||0),a=S.acc;
+  if(kg){const bags=Math.floor(kg/40),rest=kg-bags*40;out.push([`Putty ${kg} kg`,bags*a.bag+Math.min(rest*a.kg,a.bag)])}
+  if(sil)out.push([`Silicon × ${sil}`,sil*a.sil]);
+  (S.extras||[]).forEach(x=>{const n=+eq[x.name]||0;if(n>0)out.push([`${x.name} × ${n}`,n*x.price])});
+  const add=(label,v,k)=>{v=+$(k).value;if(v>0)out.push([label,k==='dis'?-v:v])};
+  add('Labour or installation',0,'lab');add('Transport',0,'trn');add('Discount',0,'dis');
+  {const vr=+$('vat').value,base=out.reduce((t,l)=>t+l[1],0);if(vr>0)out.push([`VAT ${vr}%`,base*vr/100])}
+  return{out,total:out.reduce((t,l)=>t+l[1],0),bad,noprice:[...noprice]};
+}
+function text(){
+  const s=summary();
+  return [`${S.shop.name} QUOTATION`,'Tel: 0790136533',new Date().toLocaleDateString('en-GB'),'Client: '+$('client').value,'',
+    ...rows.filter(line).map(r=>{const x=line(r),u=$('unit').querySelector(`[value="${r.unit}"]`).text;return `${r.w} × ${r.h} ${u}, ${r.q} pcs, ${r.type}: ${x.cost===null?'price not set':money(x.cost)}`}),
+    '',...s.out.map(l=>l[0]+': '+money(l[1])),'TOTAL: '+money(s.total),S.shop.terms].join('\n');
+}
+function calc(){
+  clearTimeout(planTimer);planTimer=setTimeout(()=>$('plan').onclick(),400);
+  const s=summary();
+  $('big').textContent=`${s.bad||s.noprice.length?'Total so far':'Total'}: ${money(s.total)}`;
+  $('bar').replaceChildren(el('span',{textContent:s.bad||s.noprice.length?'Total (incomplete)':'Total'}),el('span',{textContent:money(s.total)}));
+  rows.forEach(r=>{if(!r.node)return;const x=line(r);r.node.classList.toggle('bad',!x);
+    r.out.textContent=!x?'Check this size':x.cost===null?`${x.area.toFixed(2)} sq ft. Set the ${r.type} price in Admin`:`${x.area.toFixed(2)} sq ft = ${money(x.cost)}`});
+  $('summary').replaceChildren(...s.out.map(l=>el('div',{className:'sum'},el('span',{textContent:l[0]}),el('b',{textContent:money(l[1])}))),
+    el('div',{className:'total sum'},el('span',{textContent:'Total'}),el('span',{textContent:money(s.total)})));
+  const warn=[s.bad&&`${s.bad} size(s) left out: fix the red rows.`,s.noprice.length&&`Total is incomplete. No price for ${s.noprice.join(', ')}.`].filter(Boolean).join(' ');
+  if(warn)$('summary').append(el('p',{textContent:warn}));
+  const ph=$('phone').value.replace(/\D/g,'').replace(/^0/,'254');
+  $('wa').href=`https://wa.me/${ph}?text=${encodeURIComponent(text())}`;
+}
+const options=(sel,v)=>{sel.replaceChildren(...[...new Set(v?[...S.types,v]:S.types)].map(t=>new Option(t)));if(v)sel.value=v};
+function draw(){
+  $('sheets').replaceChildren();queueMicrotask(translate);
+  $('rows').replaceChildren(...rows.map((r,i)=>{
+    const inp=(k,ph)=>el('input',{value:r[k],placeholder:ph,ariaLabel:ph,oninput:e=>{r[k]=e.target.value;calc()}});
+    const sel=el('select',{onchange:e=>{r.type=e.target.value;calc()}});options(sel,r.type);
+    r.out=el('b');
+    r.node=el('div',{className:'row'},el('div',{className:'f'},inp('w','Length'),inp('h','Width'),inp('q','Qty'),
+      el('button',{textContent:'✕',ariaLabel:'Remove size',onclick:()=>{rows.splice(i,1);draw()}})),sel,r.out);
+    return r.node}));
+  if(!rows.length)$('rows').append(el('p',{textContent:'No sizes yet. Scan a photo or add one by hand.'}));
+  calc();
+}
+const newRow=(w='',h='',q='1')=>({w,h,q,type:$('type').value,unit:+$('unit').value});
+function unitButtons(){
+  $('units').replaceChildren(...[...$('unit').options].map(o=>el('button',{type:'button',textContent:o.text,className:o.selected?'b':'',ariaPressed:String(o.selected),
+    onclick:()=>{$('unit').value=o.value;rows.forEach(r=>r.unit=+o.value);unitButtons();calc()}})));
+}
+unitButtons();
+
+async function scan(files){
+  for(const f of files){
+    $('photos').append(el('img',{src:URL.createObjectURL(f),alt:'Measurement photo'}));
+  }
+  if(!sample){$('status').textContent='Scanning is not available here. Type the sizes by hand.';return}
+  let n=0;
+  for(const f of files){
+    $('status').textContent=`Reading photo ${++n} of ${files.length}…`;
+    try{
+      const bmp=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+      const c=el('canvas',{width:bmp.width*k,height:bmp.height*k});c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+      const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+      const res=await sample.json('Read every glass size in this photo, in order. Reply with only JSON: {"items":[{"w":"first number","h":"second number","q":"quantity, 1 if none"}]}. Copy numbers as written, fractions like "24 1/2", no units. Use "?" for anything unreadable. Never guess.',{images:[blob],cache:false});
+      const items=res.items||[];
+      items.forEach(x=>rows.push(newRow(String(x.w??'?'),String(x.h??'?'),String(x.q??1))));
+      draw();$('status').textContent=`Added ${items.length} sizes. Compare them with your photo.`;
+    }catch(e){$('status').textContent='Could not read that photo. Try a clearer, well-lit one.';break}
+  }
+}
+document.querySelectorAll('.pick').forEach(i=>i.onchange=()=>{scan([...i.files]);i.value=''});
+
+function parseSizes(t){
+  return t.split(/[\n;]+/).map(s=>{
+    let q='1';
+    s=s.replace(/(\d+)\s*(?:pcs?|pieces?)\b\.?/i,(m,n)=>{q=n;return ''}).replace(/["”]|\b(?:inches|inch|ft|cm|mm)\b/gi,'');
+    const p=s.split(/\s*(?:[x×*=]|\bby\b)\s*/i).map(v=>v.replace(/^[\s\-,()]+|[\s\-,().]+$/g,'')).filter(Boolean);
+    return p.length>1?{w:p[0],h:p[1],q:p[2]||q}:null}).filter(Boolean);
+}
+$('addpaste').onclick=()=>{
+  const found=parseSizes($('paste').value);
+  if(!found.length){$('status').textContent='No sizes found. Put one size per line, such as 24 x 36.';return}
+  found.forEach(s=>rows.push(newRow(s.w,s.h,s.q)));
+  draw();$('paste').value='';$('status').textContent=`Added ${found.length} sizes. Compare them with your paper.`;
+};
+const SW={'Calculate':'Hesabu','Saved':'Zilizohifadhiwa','Admin':'Msimamizi','Scan or type measurements':'Piga picha au andika vipimo','Type a size by hand':'Andika kipimo','Take photo':'Piga picha','Upload photos':'Pakia picha','Glass for new sizes':'Aina ya kioo','Measurements are in':'Vipimo viko kwa','inches':'inchi','feet':'futi','Measurements':'Vipimo','Add size by hand':'Ongeza kipimo','Paste from Google Lens':'Bandika kutoka Google Lens','Calculate pasted sizes':'Hesabu vipimo vilivyobandikwa','Cutting planner':'Mpango wa kukata','Plan cutting':'Panga ukataji','Sheet width (inches)':'Upana wa kioo kizima (inchi)','Sheet height (inches)':'Urefu wa kioo kizima (inchi)','Putty and silicon':'Putty na silikoni','Other materials':'Vifaa vingine','Add material':'Ongeza kifaa','Quotation':'Makadirio ya bei','Client name':'Jina la mteja','Client phone':'Simu ya mteja','Save calculation':'Hifadhi hesabu','Send on WhatsApp':'Tuma kwa WhatsApp','Download quotation':'Pakua makadirio','New calculation':'Hesabu mpya','Saved calculations':'Hesabu zilizohifadhiwa','Open':'Fungua','Delete':'Futa','Quoted':'Makadirio','Cutting':'Inakatwa','Ready':'Tayari','Collected':'Imechukuliwa','Deposit paid (KSh)':'Malipo ya awali (KSh)'};
+function translate(){
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+  while(n=w.nextNode()){const en=n._en??n.data,k=en.trim();if(SW[k]){n._en=en;n.data=S.lang==='sw'?en.replace(k,SW[k]):en}}
+  $('lang').textContent=S.lang==='sw'?'English':'Kiswahili';
+}
+$('lang').onclick=()=>{S.lang=S.lang==='sw'?'en':'sw';store();lists();draw();unitButtons();translate()};
+function job(c){
+  const bal=el('b'),show=()=>bal.textContent=`Balance: ${money(c.total-(c.deposit||0))}`;show();
+  const st=el('select',{ariaLabel:'Job status',onchange:e=>{c.status=e.target.value;store()}},...['Quoted','Cutting','Ready','Collected'].map(t=>new Option(t,t)));st.value=c.status||'Quoted';
+  return el('div',{},st,el('label',{},'Deposit paid (KSh)',el('input',{type:'number',min:0,value:c.deposit||'',oninput:e=>{c.deposit=+e.target.value;show()},onchange:()=>store()})),bal);
+}
+['shop','terms'].forEach(id=>$(id).onchange=e=>{S.shop[id==='shop'?'name':id]=e.target.value;store();calc()});
+$('logo').onchange=async e=>{
+  if(!e.target.files[0])return;
+  const b=await createImageBitmap(e.target.files[0]),k=Math.min(1,200/Math.max(b.width,b.height)),c=el('canvas',{width:b.width*k,height:b.height*k});
+  c.getContext('2d').drawImage(b,0,0,c.width,c.height);S.shop.logo=c.toDataURL('image/png');store();
+};
+const sheetOf=t=>S.sheetFor[t]||S.sizes[0];
+function sheetList(){
+  $('sheetpick').replaceChildren(...S.types.map(t=>{
+    const s=el('select',{onchange:e=>{S.sheetFor[t]=e.target.value;store();calc()}},...S.sizes.map(v=>new Option(v.replace('x',' × '),v)));s.value=sheetOf(t);
+    return el('label',{style:'display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center'},t,s)}));
+}
+$('shadd').onclick=()=>{
+  const w=+$('shw').value,h=+$('shh').value,v=`${w}x${h}`;if(!(w>0&&h>0))return;
+  if(!S.sizes.includes(v))S.sizes.push(v);$('shw').value=$('shh').value='';store();sheetList();
+};
+$('plan').
