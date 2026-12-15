@@ -258,4 +258,125 @@ $('shadd').onclick=()=>{
   const w=+$('shw').value,h=+$('shh').value,v=`${w}x${h}`;if(!(w>0&&h>0))return;
   if(!S.sizes.includes(v))S.sizes.push(v);$('shw').value=$('shh').value='';store();sheetList();
 };
-$('plan').
+$('plan').onclick=()=>{
+  const by={},big=[],est=[];let count=0;
+  rows.filter(line).forEach(r=>{for(let i=0;i<Math.floor(num(r.q))&&count<500;i++,count++){const a=num(r.w)*r.unit,b=num(r.h)*r.unit;(by[r.type]=by[r.type]||[]).push([Math.max(a,b),Math.min(a,b)])}});
+  const out=[];
+  Object.entries(by).forEach(([type,list])=>{
+    const sheets=[];let area=0;const [W,H]=sheetOf(type).split('x').map(Number);
+    list.sort((a,b)=>b[1]-a[1]||b[0]-a[0]).forEach(([a,b])=>{
+      const ways=[[a,b],[b,a]].filter(([w,h])=>w<=W&&h<=H);
+      if(!ways.length){big.push(`${+a.toFixed(2)} × ${+b.toFixed(2)} in ${type}`);return}
+      area+=a*b;
+      const put=(sh,f,w,h)=>{sh.p.push([f.x,f.y,w,h]);f.x+=w};
+      for(const sh of sheets)for(const f of sh.f)for(const [w,h] of ways)if(h<=f.h&&f.x+w<=W)return put(sh,f,w,h);
+      const [w,h]=ways[0];let sh=sheets.find(s=>s.y+h<=H);if(!sh)sheets.push(sh={y:0,f:[],p:[]});
+      const f={x:0,y:sh.y,h};sh.f.push(f);sh.y+=h;put(sh,f,w,h);
+    });
+    if(!sheets.length)return;
+    est.push(`${type}: ${sheets.length} sheet(s) of ${W} × ${H}`);
+    out.push(el('p',{},el('b',{textContent:`${type}: ${sheets.length} sheet(s) of ${W} × ${H}, ${Math.round(100-100*area/(sheets.length*W*H))}% left over`})));
+    sheets.forEach(sh=>{const d=el('div');d.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;background:#cdd9ee;margin-bottom:8px">${sh.p.map(([x,y,w,h])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ff9a33" stroke="#082c6c" stroke-width=".5"/><text x="${x+w/2}" y="${y+h/2}" font-size="${Math.min(w/6,h/2,W/22)}" text-anchor="middle" fill="#10213f">${+w.toFixed(2)}×${+h.toFixed(2)}</text>`).join('')}</svg>`;out.push(d)});
+  });
+  if(big.length)out.push(el('p',{textContent:`Too big for the sheet: ${big.join(', ')}`}));
+  if(count>=500)out.push(el('p',{textContent:'Only the first 500 pieces are planned.'}));
+  $('est').textContent=est.length?est.join('\n')+(big.length?'\nSome pieces are too big for the sheet':''):big.length?'Pieces are too big for the chosen sheet':'Add sizes to see the number';
+  $('sheets').replaceChildren(...(out.length?out:[el('p',{textContent:'Add sizes first.'})]));
+};
+$('chg').onclick=()=>{
+  const u=$('nu').value.trim(),p=$('np').value;
+  if(!u||p.length<4){$('lmsg').textContent='Use a username and a password of at least 4 characters.';return}
+  S.login={u,p};store();$('nu').value=$('np').value='';$('lmsg').textContent='Login changed. Use it next time you sign in.';
+};
+async function store(){
+  const data=JSON.parse(JSON.stringify(S));
+  try{if(ref)await ref.set(data);else if(canStore)localStorage.setItem('glasscalc',JSON.stringify(data));return true}
+  catch(e){$('msg').textContent='Could not save. Try again.';return false}
+}
+function priceBox(){const t=$('type').value;$('plabel').textContent=`${t} price per sq ft (KSh)`;$('price').value=S.prices[t]??''}
+$('type').onchange=priceBox;
+$('price').oninput=e=>{S.prices[$('type').value]=+e.target.value;calc()};
+$('price').onchange=()=>{store();lists()};
+let eq={},planTimer;
+function extras(){
+  $('extras').replaceChildren(...(S.extras||[]).map((x,i)=>{
+    const box=(label,value,fn)=>el('div',{},label,el('input',{type:'number',min:0,value,ariaLabel:`${x.name} ${label}`,oninput:e=>{fn(e.target.value);calc()},onchange:()=>store()}));
+    return el('div',{className:'row'},el('b',{textContent:x.name}),el('div',{style:'display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:end'},
+      box('Quantity',eq[x.name]||'',v=>eq[x.name]=v),box('Price (KSh)',x.price,v=>x.price=+v),
+      el('button',{textContent:'✕',ariaLabel:`Remove ${x.name}`,style:'width:46px',onclick:()=>{S.extras.splice(i,1);delete eq[x.name];store();extras();calc()}})))}));
+}
+$('xadd').onclick=()=>{
+  const name=$('xname').value.trim();if(!name||(S.extras||[]).some(x=>x.name===name))return;
+  (S.extras=S.extras||[]).push({name,price:+$('xprice').value||0});$('xname').value=$('xprice').value='';store();extras();
+};
+['putty','sil'].forEach(id=>{
+  const inp=$(id),wrap=el('div',{style:'display:flex;gap:4px'});
+  const step=(t,d)=>el('button',{type:'button',textContent:t,ariaLabel:`${t==='+'?'More':'Less'} ${id==='sil'?'silicon':'putty'}`,style:'width:46px;flex:none',onclick:()=>{inp.value=Math.max(0,(+inp.value||0)+d);calc()}});
+  inp.replaceWith(wrap);wrap.append(step('−',-1),inp,step('+',1));
+});function lists(){
+  extras();$('shop').value=S.shop.name;$('terms').value=S.shop.terms;sheetList();queueMicrotask(()=>{unitButtons();translate()});
+  options($('type'),S.types.includes($('type').value)?$('type').value:'');priceBox();
+  const field=(label,obj,key)=>el('label',{textContent:label},el('input',{type:'number',min:0,value:obj[key]??'',onchange:e=>{obj[key]=+e.target.value;store();calc()}}));
+  $('prices').replaceChildren(...S.types.map(t=>{
+    const del=el('button',{textContent:'Remove',style:'width:auto;margin-bottom:6px',onclick:()=>{
+      if(S.types.length<2)return;
+      if(del.textContent==='Remove'){del.textContent='Tap again';return}
+      S.types=S.types.filter(x=>x!==t);store();lists();draw()}});
+    return el('div',{style:'display:grid;grid-template-columns:1fr auto;gap:6px;align-items:end'},field(t,S.prices,t),del)}));
+  const accs=()=>[field('Putty, price per kg',S.acc,'kg'),field('Putty, price per 40 kg bag',S.acc,'bag'),field('Silicon, price per piece',S.acc,'sil')];
+  $('acc').replaceChildren(...accs());$('acc2').replaceChildren(...accs());
+  $('acc').onchange=$('acc2').onchange=lists;
+  $('saved').replaceChildren(el('h2',{textContent:'Saved calculations'}),...S.saved.map((c,i)=>el('div',{className:'row'},
+    el('p',{textContent:`${c.client||'No name'}, ${c.date}, ${money(c.total)}`}),job(c),
+    el('div',{className:'g'},el('button',{textContent:'Open',className:'b',onclick:()=>{rows=c.rows.map(r=>({...r}));eq={...c.extra};extras();['lab','trn','dis','vat'].forEach((k,i)=>$(k).value=(c.ch||[])[i]||'');if(rows[0]){$('unit').value=rows[0].unit;unitButtons()}['client','phone','putty','sil'].forEach(k=>$(k).value=c[k]);draw();tab('calc')}}),
+      el('button',{textContent:'Delete',onclick:()=>{S.saved.splice(i,1);store();lists()}})))));
+  if(!S.saved.length)$('saved').append(el('p',{textContent:'Nothing saved yet.'}));
+}
+function tab(t){['calc','saved','admin'].forEach(k=>$(k).hidden=k!==t);document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.t===t?'on':'')}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+$('add').onclick=()=>{rows.push(newRow());draw()};
+['putty','sil','client','phone','lab','trn','dis','vat'].forEach(k=>$(k).oninput=calc);
+$('clear').onclick=()=>{rows=[];eq={};extras();['lab','trn','dis','vat'].forEach(k=>$(k).value='');['putty','sil','client','phone'].forEach(k=>$(k).value='');$('photos').replaceChildren();$('status').textContent=$('msg').textContent='';draw()};
+$('save').onclick=async()=>{
+  if(!rows.length){$('msg').textContent='Add a size first.';return}
+  S.saved.unshift({date:new Date().toLocaleDateString('en-GB'),total:summary().total,rows:rows.map(({node,out,...r})=>r),extra:{...eq},ch:['lab','trn','dis','vat'].map(k=>$(k).value),client:$('client').value,phone:$('phone').value,putty:$('putty').value,sil:$('sil').value});
+  S.saved=S.saved.slice(0,100);
+  if(await store())$('msg').textContent='Calculation saved.';lists();
+};
+$('dl').onclick=async()=>{
+  try{
+    if(!downloads){await navigator.clipboard.writeText(text());$('msg').textContent='Quotation copied.';return}
+    const c=el('canvas',{width:1000}),g=c.getContext('2d'),lines=[];g.font='28px sans-serif';
+    text().split('\n').forEach(t=>{let l='';t.split(' ').forEach(w=>{if(g.measureText(l+w).width>920){lines.push(l);l=''}l+=w+' '});lines.push(l)});
+    let logo=null;if(S.shop.logo){logo=new Image();logo.src=S.shop.logo;await logo.decode()}
+    c.height=240+lines.length*42;
+    g.fillStyle='#fff';g.fillRect(0,0,1000,c.height);g.fillStyle='#0b4aa8';g.fillRect(0,0,1000,150);g.fillStyle='#ff7a00';g.fillRect(0,150,1000,12);
+    if(logo){const k=Math.min(120/logo.width,120/logo.height);g.drawImage(logo,840,15,logo.width*k,logo.height*k)}
+    g.fillStyle='#fff';g.font='bold 56px sans-serif';g.fillText(S.shop.name,40,95,760);
+    g.fillStyle='#10213f';g.font='28px sans-serif';lines.forEach((l,i)=>g.fillText(l,40,215+i*42));
+    await downloads.save({filename:'quotation.png',data:await new Promise(r=>c.toBlob(r,'image/png'))});
+  }catch(e){$('msg').textContent='Download did not finish.'}
+};
+$('addtype').onclick=()=>{const n=$('newname').value.trim();if(n&&!S.types.includes(n)){S.types.push(n);if(+$('newprice').value>0)S.prices[n]=+$('newprice').value;$('newname').value=$('newprice').value='';store();lists();draw()}};
+
+async function load(){
+  const c=window.claude;
+  try{
+    if(c){
+      [sample,downloads]=await Promise.all([c.use('sample'),c.use('downloads')]);
+      const [db,user]=await Promise.all([c.use('db'),c.use('user')]);
+      if(db&&user){const d=db.doc(`data/users/${await user.id()}/state`),snap=await d.get();
+        if(snap.exists)Object.assign(S,JSON.parse(JSON.stringify(snap.data())));ref=d;lists();draw();return}
+    }
+    const v=localStorage.getItem('glasscalc');if(v)Object.assign(S,JSON.parse(v));
+  }catch(e){canStore=false;$('msg').textContent='Saved data could not load, so saving is off. Reopen the app.'}
+  lists();draw();
+}
+const ready=load();
+$('go').onclick=async()=>{
+  if($('u').value.trim().toLowerCase()!==S.login.u.toLowerCase()||$('p').value!==S.login.p){$('lerr').textContent='Wrong username or password.';return}
+  $('lerr').textContent='Loading…';await ready;$('login').hidden=true;$('app').hidden=false;
+};
+</script>
+</body>
+</html>
